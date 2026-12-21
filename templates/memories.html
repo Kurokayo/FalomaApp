@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+
+{% block title %}Kenangan — Faloma{% endblock %}
+
+{% block content %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="{% url 'dashboard' %}">
+      <span class="brand-mark">f.</span>
+      <span>
+        <strong>faloma</strong>
+        <small>ruang untuk hal berharga</small>
+      </span>
+    </a>
+
+    <p class="nav-caption">RUANG KAMU</p>
+
+    <nav class="main-nav" aria-label="Navigasi utama">
+      <a class="nav-link" href="{% url 'dashboard' %}">
+        <span class="nav-symbol">◷</span>
+        Hari ini
+      </a>
+
+      <a class="nav-link active" href="{% url 'memories' %}">
+        <span class="nav-symbol">♡</span>
+        Kenangan
+      </a>
+    </nav>
+
+    <div class="sidebar-note">
+      <span class="note-sparkle">✳</span>
+      <p>Setiap kenangan punya tempatnya sendiri.</p>
+    </div>
+
+    <div class="sidebar-user">
+      <div class="user-avatar">
+        {{ request.user.username|first|upper }}
+      </div>
+
+      <div class="user-info">
+        <strong>{{ request.user.username }}</strong>
+        <small>Ruang pribadimu</small>
+      </div>
+
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button
+          class="icon-button logout-icon"
+          type="submit"
+          aria-label="Keluar"
+          title="Keluar"
+        >
+          ↗
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <main class="page-content memories-page">
+    <header class="memories-header">
+      <div>
+        <a class="back-link" href="{% url 'dashboard' %}">
+          ← Kembali ke hari ini
+        </a>
+        <p class="eyebrow">KOLEKSI MOMENMU</p>
+        <h1>Album <span>kenangan.</span></h1>
+        <p class="header-description">
+          Simpan cerita kecil yang ingin kamu ingat lebih lama.
+        </p>
+      </div>
+
+      <button
+        class="button"
+        type="button"
+        data-open-modal="memoryModal"
+      >
+        <span>＋</span> Tambah kenangan
+      </button>
+    </header>
+
+    {% if messages %}
+      <div class="message-stack">
+        {% for message in messages %}
+          <div class="notice notice-{{ message.tags }}">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <section class="memory-toolbar">
+      <div>
+        <span class="section-kicker">GALERI PRIBADI</span>
+        <h2>Momen yang kamu simpan</h2>
+      </div>
+
+      <form method="get" class="search-form">
+        <span aria-hidden="true">⌕</span>
+
+        <input
+          type="search"
+          name="q"
+          value="{{ query }}"
+          placeholder="Cari kenangan..."
+          aria-label="Cari kenangan"
+        >
+
+        {% if query %}
+          <a
+            class="clear-search"
+            href="{% url 'memories' %}"
+            aria-label="Hapus pencarian"
+          >
+            ×
+          </a>
+        {% endif %}
+      </form>
+    </section>
+
+    <div class="memory-grid">
+      {% for memory in memories %}
+        <article class="memory-card">
+          <div class="memory-image-wrap">
+            {% if memory.file %}
+              {% if ".mp4" in memory.file.url or ".webm" in memory.file.url %}
+                <video
+                  class="memory-image"
+                  src="{{ memory.file.url }}"
+                  controls
+                  preload="metadata"
+                ></video>
+              {% else %}
+                <img
+                  class="memory-image"
+                  src="{{ memory.file.url }}"
+                  alt="{{ memory.title }}"
+                  loading="lazy"
+                >
+              {% endif %}
+            {% else %}
+              <div class="memory-placeholder">✿</div>
+            {% endif %}
+
+            <span class="memory-category">
+              {{ memory.category }}
+            </span>
+          </div>
+
+          <div class="memory-card-body">
+            <div class="memory-date">
+              {{ memory.date|date:"d F Y" }}
+            </div>
+
+            <h3>{{ memory.title }}</h3>
+
+            <p>
+              {{ memory.description|default:"Satu momen indah yang ingin disimpan." }}
+            </p>
+
+            <form
+              method="post"
+              action="{% url 'delete_memory' memory.id %}"
+              onsubmit="return confirm('Hapus kenangan ini?')"
+            >
+              {% csrf_token %}
+              <button class="delete-memory-button" type="submit">
+                Hapus kenangan
+              </button>
+            </form>
+          </div>
+        </article>
+      {% empty %}
+        <div class="empty-gallery">
+          <span class="empty-gallery-icon">♡</span>
+
+          {% if query %}
+            <h3>Belum ada hasil yang cocok</h3>
+            <p>Coba kata pencarian lain.</p>
+          {% else %}
+            <h3>Album ini menunggu cerita pertamamu</h3>
+            <p>Simpan foto atau video momen yang berarti bagimu.</p>
+
+            <button
+              class="button"
+              type="button"
+              data-open-modal="memoryModal"
+            >
+              ＋ Tambah kenangan
+            </button>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </main>
+</div>
+
+<div
+  class="modal-backdrop {% if memory_form.errors %}is-open{% endif %}"
+  id="memoryModal"
+  aria-hidden="{% if memory_form.errors %}false{% else %}true{% endif %}"
+>
+  <section
+    class="modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="memory-modal-title"
+  >
+    <button
+      class="modal-close"
+      type="button"
+      data-close-modal="memoryModal"
+      aria-label="Tutup"
+    >
+      ×
+    </button>
+
+    <span class="section-kicker">SIMPAN YANG BERARTI</span>
+    <h2 id="memory-modal-title">Tambah kenangan</h2>
+    <p class="modal-description">
+      Pilih foto atau video dan ceritakan momennya.
+    </p>
+
+    <form
+      method="post"
+      enctype="multipart/form-data"
+      class="app-form"
+    >
+      {% csrf_token %}
+      {{ memory_form.as_p }}
+
+      <div class="modal-actions">
+        <button
+          class="button button-secondary"
+          type="button"
+          data-close-modal="memoryModal"
+        >
+          Batal
+        </button>
+
+        <button class="button" type="submit">
+          Simpan kenangan
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

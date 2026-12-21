@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Daftar — Faloma{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+  <section class="auth-card register-card">
+    <div class="auth-icon">f.</div>
+    <h1>Buat akun</h1>
+    <p>Mulai ruang kecil untuk jadwal dan kenanganmu.</p>
+
+    {% if form.errors %}
+      <div class="auth-error">
+        Periksa kembali nama pengguna atau password.
+      </div>
+    {% endif %}
+
+    <form method="post" class="auth-form">
+      {% csrf_token %}
+
+      <label for="{{ form.username.id_for_label }}">Nama pengguna</label>
+      {{ form.username }}
+
+      <label for="{{ form.password1.id_for_label }}">Password</label>
+      {{ form.password1 }}
+
+      <label for="{{ form.password2.id_for_label }}">Konfirmasi password</label>
+      {{ form.password2 }}
+
+      <button class="button auth-button" type="submit">Daftar</button>
+    </form>
+
+    <p class="auth-link">
+      Sudah punya akun?
+      <a href="{% url 'login' %}">Masuk</a>
+    </p>
+  </section>
+</main>
+{% endblock %}

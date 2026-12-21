@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Masuk — Faloma{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+  <section class="auth-card">
+    <div class="auth-icon">f.</div>
+    <h1>Selamat datang</h1>
+    <p>Masuk untuk melanjutkan ruang pribadimu.</p>
+
+    {% if form.errors %}
+      <div class="auth-error">
+        Nama pengguna atau password tidak sesuai.
+      </div>
+    {% endif %}
+
+    <form method="post" class="auth-form">
+      {% csrf_token %}
+
+      <label for="{{ form.username.id_for_label }}">Nama pengguna</label>
+      {{ form.username }}
+
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+
+      <button class="button auth-button" type="submit">Masuk</button>
+    </form>
+
+    <p class="auth-link">
+      Belum punya akun?
+      <a href="{% url 'register' %}">Daftar</a>
+    </p>
+  </section>
+</main>
+{% endblock %}
