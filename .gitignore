@@ -3,6 +3,7 @@ db.sqlite3
 __pycache__/
 *.pyc
 .env
+private_key.pem
 venv/
 .venv/
 

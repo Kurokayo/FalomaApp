@@ -1,4 +1,184 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const enableNotifications = document.getElementById(
+    "enableNotifications"
+  );
+  const disableNotifications = document.getElementById(
+    "disableNotifications"
+  );
+  const notificationStatus = document.getElementById(
+    "notificationStatus"
+  );
+
+  const setNotificationStatus = (message) => {
+    if (notificationStatus) {
+      notificationStatus.textContent = message;
+    }
+  };
+
+  const getCsrfToken = () =>
+    document.querySelector(
+      'input[name="csrfmiddlewaretoken"]'
+    )?.value;
+
+  const sendSubscription = async (url, subscription) => {
+    const response = await fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken(),
+      },
+      body: JSON.stringify(subscription),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.error || "Permintaan notifikasi gagal."
+      );
+    }
+
+    return result;
+  };
+
+  const decodeApplicationServerKey = (encodedKey) => {
+    const padding = "=".repeat((4 - (encodedKey.length % 4)) % 4);
+    const base64 = (encodedKey + padding)
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const rawData = window.atob(base64);
+
+    return Uint8Array.from(rawData, (character) =>
+      character.charCodeAt(0)
+    );
+  };
+
+  if (enableNotifications && disableNotifications) {
+    const refreshNotificationButtons = async () => {
+      if (
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window) ||
+        !("Notification" in window)
+      ) {
+        setNotificationStatus(
+          "Browser ini belum mendukung service worker untuk notifikasi."
+        );
+        enableNotifications.disabled = true;
+        return;
+      }
+
+      const registration =
+        await navigator.serviceWorker.getRegistration();
+      const subscription =
+        await registration?.pushManager.getSubscription();
+
+      enableNotifications.hidden = Boolean(subscription);
+      disableNotifications.hidden = !subscription;
+
+      if (subscription) {
+        setNotificationStatus(
+          "Notifikasi jadwal aktif di perangkat ini."
+        );
+      }
+    };
+
+    refreshNotificationButtons().catch((error) => {
+      setNotificationStatus(error.message);
+    });
+
+    enableNotifications.addEventListener("click", async () => {
+      enableNotifications.disabled = true;
+      setNotificationStatus("Meminta izin notifikasi...");
+
+      try {
+        if (
+          !("Notification" in window) ||
+          !("serviceWorker" in navigator) ||
+          !("PushManager" in window)
+        ) {
+          throw new Error(
+            "Browser ini tidak mendukung notifikasi push."
+          );
+        }
+
+        if (!enableNotifications.dataset.publicKey) {
+          throw new Error(
+            "Kunci push belum dikonfigurasi di server."
+          );
+        }
+
+        const permission =
+          await Notification.requestPermission();
+
+        if (permission !== "granted") {
+          throw new Error(
+            "Izin notifikasi belum diberikan di browser."
+          );
+        }
+
+        const registration =
+          await navigator.serviceWorker.register(
+            enableNotifications.dataset.serviceWorkerUrl
+          );
+
+        let subscription =
+          await registration.pushManager.getSubscription();
+
+        if (!subscription) {
+          subscription =
+            await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey:
+                decodeApplicationServerKey(
+                  enableNotifications.dataset.publicKey
+                ),
+            });
+        }
+
+        await sendSubscription(
+          enableNotifications.dataset.subscribeUrl,
+          subscription.toJSON()
+        );
+
+        setNotificationStatus(
+          "Notifikasi jadwal aktif di perangkat ini."
+        );
+
+        await refreshNotificationButtons();
+      } catch (error) {
+        setNotificationStatus(error.message);
+        enableNotifications.disabled = false;
+      }
+    });
+
+    disableNotifications.addEventListener("click", async () => {
+      disableNotifications.disabled = true;
+
+      try {
+        const registration =
+          await navigator.serviceWorker.getRegistration();
+        const subscription =
+          await registration?.pushManager.getSubscription();
+
+        if (subscription) {
+          await sendSubscription(
+            enableNotifications.dataset.unsubscribeUrl,
+            { endpoint: subscription.endpoint }
+          );
+          await subscription.unsubscribe();
+        }
+
+        setNotificationStatus("Notifikasi jadwal dimatikan.");
+        await refreshNotificationButtons();
+      } catch (error) {
+        setNotificationStatus(error.message);
+      } finally {
+        disableNotifications.disabled = false;
+      }
+    });
+  }
+
   const repeatType = document.getElementById("id_repeat_type");
   const repeatDays = document.getElementById("id_repeat_days");
   const repeatDaysLabel = document.querySelector(
@@ -15,7 +195,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
 
-    repeatType.addEventListener("change", updateRepeatDaysVisibility);
+    repeatType.addEventListener(
+      "change",
+      updateRepeatDaysVisibility
+    );
     updateRepeatDaysVisibility();
   }
 
@@ -46,9 +229,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   const mediaViewer = document.getElementById("memoryMediaViewer");
-  const mediaViewerImage = document.getElementById("mediaViewerImage");
-  const mediaViewerVideo = document.getElementById("mediaViewerVideo");
-  const mediaViewerTitle = document.getElementById("mediaViewerTitle");
+  const mediaViewerImage =
+    document.getElementById("mediaViewerImage");
+  const mediaViewerVideo =
+    document.getElementById("mediaViewerVideo");
+  const mediaViewerTitle =
+    document.getElementById("mediaViewerTitle");
+
   let lastOpenedMediaButton = null;
 
   const closeMediaViewer = () => {
@@ -86,7 +273,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       lastOpenedMediaButton = button;
-      mediaViewerTitle.textContent = button.dataset.mediaTitle || "";
+      mediaViewerTitle.textContent =
+        button.dataset.mediaTitle || "";
 
       if (button.dataset.mediaType === "video") {
         mediaViewerVideo.src = button.dataset.mediaUrl;
@@ -95,14 +283,17 @@ document.addEventListener("DOMContentLoaded", () => {
         mediaViewerVideo.load();
       } else {
         mediaViewerImage.src = button.dataset.mediaUrl;
-        mediaViewerImage.alt = button.dataset.mediaTitle || "";
+        mediaViewerImage.alt =
+          button.dataset.mediaTitle || "";
         mediaViewerImage.hidden = false;
         mediaViewerVideo.hidden = true;
       }
 
       mediaViewer.classList.add("is-open");
       mediaViewer.setAttribute("aria-hidden", "false");
-      mediaViewer.querySelector("[data-close-media-viewer]")?.focus();
+      mediaViewer
+        .querySelector("[data-close-media-viewer]")
+        ?.focus();
     });
   });
 
@@ -177,7 +368,10 @@ document.addEventListener("DOMContentLoaded", () => {
       toggle.type = "button";
       toggle.className = "password-toggle";
       toggle.innerHTML = eyeOpen;
-      toggle.setAttribute("aria-label", "Tampilkan password");
+      toggle.setAttribute(
+        "aria-label",
+        "Tampilkan password"
+      );
 
       toggle.addEventListener("click", () => {
         const show = input.type === "password";

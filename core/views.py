@@ -1,17 +1,33 @@
+import json
 from datetime import date, timedelta
+from urllib.parse import urlparse
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import MemoryForm, RegisterForm, ScheduleForm
-from .models import Memory, Schedule, ScheduleCompletion
+from .models import (
+    Memory,
+    PushSubscription,
+    Schedule,
+    ScheduleCompletion,
+)
+
+
+PUSH_ENDPOINT_SUFFIXES = (
+    "fcm.googleapis.com",
+    "push.services.mozilla.com",
+    "push.apple.com",
+    "notify.windows.com",
+)
 
 
 def register(request):
@@ -43,7 +59,7 @@ def dashboard(request):
     try:
         selected_date = date.fromisoformat(selected_date)
     except (TypeError, ValueError):
-        selected_date = date.today()
+        selected_date = timezone.localdate()
 
     schedule_form = ScheduleForm(
         initial={
@@ -154,8 +170,7 @@ def dashboard(request):
     )
 
     upcoming_schedule_ids = [
-        schedule.id
-        for schedule in upcoming_candidates
+        schedule.id for schedule in upcoming_candidates
     ]
 
     upcoming_completions = set(
@@ -226,8 +241,136 @@ def dashboard(request):
             "completed": completed,
             "total": total,
             "progress": progress,
+            "push_public_key": settings.VAPID_PUBLIC_KEY,
+            "push_configured": bool(
+                settings.VAPID_PUBLIC_KEY
+                and settings.VAPID_PRIVATE_KEY
+            ),
         },
     )
+
+
+@require_POST
+@login_required
+def save_push_subscription(request):
+    if not settings.VAPID_PUBLIC_KEY or not settings.VAPID_PRIVATE_KEY:
+        return JsonResponse(
+            {"error": "Notifikasi push belum dikonfigurasi di server."},
+            status=503,
+        )
+
+    try:
+        payload = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"error": "Data langganan tidak valid."},
+            status=400,
+        )
+
+    if not isinstance(payload, dict):
+        return JsonResponse(
+            {"error": "Data langganan tidak valid."},
+            status=400,
+        )
+
+    endpoint = payload.get("endpoint")
+    keys = payload.get("keys")
+
+    if not isinstance(endpoint, str) or not isinstance(keys, dict):
+        return JsonResponse(
+            {"error": "Data langganan tidak lengkap."},
+            status=400,
+        )
+
+    parsed_endpoint = urlparse(endpoint)
+    endpoint_host = (parsed_endpoint.hostname or "").lower()
+    p256dh = keys.get("p256dh")
+    auth = keys.get("auth")
+
+    if (
+        parsed_endpoint.scheme != "https"
+        or not parsed_endpoint.netloc
+        or len(endpoint) > 2048
+        or not any(
+            endpoint_host == suffix
+            or endpoint_host.endswith(f".{suffix}")
+            for suffix in PUSH_ENDPOINT_SUFFIXES
+        )
+        or not isinstance(p256dh, str)
+        or not isinstance(auth, str)
+        or not p256dh
+        or not auth
+        or len(p256dh) > 255
+        or len(auth) > 255
+    ):
+        return JsonResponse(
+            {"error": "Endpoint atau kunci push tidak valid."},
+            status=400,
+        )
+
+    subscription = PushSubscription.objects.filter(
+        endpoint=endpoint
+    ).first()
+
+    if subscription and subscription.user_id != request.user.id:
+        return JsonResponse(
+            {
+                "error": (
+                    "Langganan push ini sudah terhubung ke akun lain."
+                )
+            },
+            status=409,
+        )
+
+    if subscription:
+        subscription.p256dh = p256dh
+        subscription.auth = auth
+        subscription.save(update_fields=["p256dh", "auth"])
+    else:
+        subscription = PushSubscription.objects.create(
+            user=request.user,
+            endpoint=endpoint,
+            p256dh=p256dh,
+            auth=auth,
+        )
+
+    return JsonResponse(
+        {"ok": True, "subscription_id": subscription.id},
+        status=201,
+    )
+
+
+@require_POST
+@login_required
+def delete_push_subscription(request):
+    try:
+        payload = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"error": "Data langganan tidak valid."},
+            status=400,
+        )
+
+    if not isinstance(payload, dict):
+        return JsonResponse(
+            {"error": "Data langganan tidak valid."},
+            status=400,
+        )
+
+    endpoint = payload.get("endpoint")
+
+    if not isinstance(endpoint, str) or not endpoint:
+        return JsonResponse(
+            {"error": "Endpoint langganan tidak ditemukan."},
+            status=400,
+        )
+
+    PushSubscription.objects.filter(
+        user=request.user,
+        endpoint=endpoint,
+    ).delete()
+
+    return JsonResponse({"ok": True})
 
 
 @login_required

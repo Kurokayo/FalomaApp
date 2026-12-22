@@ -3,6 +3,7 @@ from django.urls import path
 
 from . import views
 
+
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("memories/", views.memories, name="memories"),
@@ -30,6 +31,16 @@ urlpatterns = [
         "schedules/<int:schedule_id>/delete/",
         views.delete_schedule,
         name="delete_schedule",
+    ),
+    path(
+        "notifications/subscribe/",
+        views.save_push_subscription,
+        name="save_push_subscription",
+    ),
+    path(
+        "notifications/unsubscribe/",
+        views.delete_push_subscription,
+        name="delete_push_subscription",
     ),
     path(
         "memories/<int:memory_id>/delete/",

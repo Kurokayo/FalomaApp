@@ -9,16 +9,16 @@
       <span class="brand-mark">f.</span>
       <span>
         <strong>faloma</strong>
-        <small>bebelent & bebemine archive</small>
+        <small>ruang untuk hal berharga</small>
       </span>
     </a>
 
-    <p class="nav-caption">MENU</p>
+    <p class="nav-caption">RUANG KAMU</p>
 
     <nav class="main-nav" aria-label="Navigasi utama">
       <a class="nav-link active" href="{% url 'dashboard' %}">
         <span class="nav-symbol">◷</span>
-        Jadwal
+        Hari ini
       </a>
 
       <a class="nav-link" href="{% url 'memories' %}">
@@ -39,13 +39,17 @@
 
       <div class="user-info">
         <strong>{{ request.user.username }}</strong>
-        <small>Profil Akun</small>
+        <small>Ruang pribadimu</small>
       </div>
 
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
-        <button class="icon-button logout-icon" type="submit"
-                aria-label="Keluar" title="Keluar">
+        <button
+          class="icon-button logout-icon"
+          type="submit"
+          aria-label="Keluar"
+          title="Keluar"
+        >
           ↗
         </button>
       </form>
@@ -70,7 +74,9 @@
     {% if messages %}
       <div class="message-stack">
         {% for message in messages %}
-          <div class="notice notice-{{ message.tags }}">{{ message }}</div>
+          <div class="notice notice-{{ message.tags }}">
+            {{ message }}
+          </div>
         {% endfor %}
       </div>
     {% endif %}
@@ -118,6 +124,45 @@
           </div>
         </div>
       </article>
+    </section>
+
+    <section class="notification-settings panel">
+      <div>
+        <span class="section-kicker">PENGINGAT JADWAL</span>
+        <h2>Notifikasi satu jam sebelumnya</h2>
+
+        <p id="notificationStatus" role="status" aria-live="polite">
+          {% if push_configured %}
+            Aktifkan notifikasi agar browser mengingatkanmu.
+          {% else %}
+            Notifikasi push belum dikonfigurasi di server.
+          {% endif %}
+        </p>
+      </div>
+
+      <div class="notification-actions">
+        <button
+          class="button"
+          id="enableNotifications"
+          type="button"
+          data-public-key="{{ push_public_key }}"
+          data-subscribe-url="{% url 'save_push_subscription' %}"
+          data-unsubscribe-url="{% url 'delete_push_subscription' %}"
+          data-service-worker-url="/static/service-worker.js"
+          {% if not push_configured %}disabled{% endif %}
+        >
+          Aktifkan notifikasi
+        </button>
+
+        <button
+          class="button button-secondary"
+          id="disableNotifications"
+          type="button"
+          hidden
+        >
+          Matikan
+        </button>
+      </div>
     </section>
 
     <div class="content-grid">
@@ -218,71 +263,71 @@
       </section>
 
       <section
-  class="panel upcoming-panel"
-  aria-labelledby="upcoming-title"
->
-  <div class="small-panel-heading upcoming-heading">
-    <div>
-      <span class="section-kicker">RENCANA BERIKUTNYA</span>
-      <h2 id="upcoming-title">Jadwal mendatang</h2>
-      <p>7 hari mulai besok</p>
-    </div>
-  </div>
+        class="panel upcoming-panel"
+        aria-labelledby="upcoming-title"
+      >
+        <div class="small-panel-heading upcoming-heading">
+          <div>
+            <span class="section-kicker">RENCANA BERIKUTNYA</span>
+            <h2 id="upcoming-title">Jadwal mendatang</h2>
+            <p>7 hari mulai besok</p>
+          </div>
+        </div>
 
-  {% for day in upcoming_days %}
-    <div class="upcoming-day">
-      <h3>{{ day.date|date:"l, d F" }}</h3>
+        {% for day in upcoming_days %}
+          <div class="upcoming-day">
+            <h3>{{ day.date|date:"l, d F" }}</h3>
 
-      <div class="schedule-list">
-        {% for occurrence in day.schedules %}
-          {% with schedule=occurrence.schedule %}
-            <article class="schedule-item">
-              <time class="schedule-time">
-                {{ schedule.time|time:"H:i" }}
-              </time>
+            <div class="schedule-list">
+              {% for occurrence in day.schedules %}
+                {% with schedule=occurrence.schedule %}
+                  <article class="schedule-item">
+                    <time class="schedule-time">
+                      {{ schedule.time|time:"H:i" }}
+                    </time>
 
-              <span class="schedule-line" aria-hidden="true"></span>
+                    <span class="schedule-line" aria-hidden="true"></span>
 
-              <div class="schedule-details">
-                <strong>{{ schedule.title }}</strong>
+                    <div class="schedule-details">
+                      <strong>{{ schedule.title }}</strong>
 
-                {% if schedule.detail %}
-                  <span>{{ schedule.detail }}</span>
-                {% endif %}
+                      {% if schedule.detail %}
+                        <span>{{ schedule.detail }}</span>
+                      {% endif %}
 
-                {% if schedule.recurrence_description %}
-                  <span>{{ schedule.recurrence_description }}</span>
-                {% endif %}
-              </div>
+                      {% if schedule.recurrence_description %}
+                        <span>{{ schedule.recurrence_description }}</span>
+                      {% endif %}
+                    </div>
 
-              <form
-                method="post"
-                action="{% url 'delete_schedule' schedule.id %}"
-                onsubmit="return confirm('Hapus kegiatan ini?')"
-              >
-                {% csrf_token %}
-                <button
-                  class="remove-button"
-                  type="submit"
-                  aria-label="Hapus kegiatan"
-                  title="Hapus"
-                >
-                  ×
-                </button>
-              </form>
-            </article>
-          {% endwith %}
+                    <form
+                      method="post"
+                      action="{% url 'delete_schedule' schedule.id %}"
+                      onsubmit="return confirm('Hapus kegiatan ini?')"
+                    >
+                      {% csrf_token %}
+                      <button
+                        class="remove-button"
+                        type="submit"
+                        aria-label="Hapus kegiatan"
+                        title="Hapus"
+                      >
+                        ×
+                      </button>
+                    </form>
+                  </article>
+                {% endwith %}
+              {% endfor %}
+            </div>
+          </div>
+        {% empty %}
+          <div class="empty-schedule">
+            <span>☁</span>
+            <strong>Belum ada jadwal mendatang</strong>
+            <p>Jadwal untuk 7 hari ke depan akan muncul di sini.</p>
+          </div>
         {% endfor %}
-      </div>
-    </div>
-  {% empty %}
-    <div class="empty-schedule">
-      <span>☁</span>
-      <strong>Belum ada jadwal mendatang</strong>
-      <p>Jadwal untuk 7 hari ke depan akan muncul di sini.</p>
-    </div>
-  {% endfor %}
-</section>
+      </section>
 
       <aside class="side-column">
         <section class="focus-card">

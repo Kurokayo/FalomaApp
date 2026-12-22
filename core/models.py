@@ -49,7 +49,11 @@ class Schedule(models.Model):
     def clean(self):
         if self.repeat_type == self.REPEAT_WEEKLY and not self.repeat_days:
             raise ValidationError(
-                {"repeat_days": "Pilih minimal satu hari untuk jadwal berulang."}
+                {
+                    "repeat_days": (
+                        "Pilih minimal satu hari untuk jadwal berulang."
+                    )
+                }
             )
 
         if any(day not in range(7) for day in self.repeat_days):
@@ -60,23 +64,29 @@ class Schedule(models.Model):
     def occurs_on(self, selected_date):
         if selected_date < self.date:
             return False
+
         if self.repeat_type == self.REPEAT_ONCE:
             return selected_date == self.date
+
         if self.repeat_type == self.REPEAT_DAILY:
             return True
+
         if self.repeat_type == self.REPEAT_WEEKLY:
             return selected_date.weekday() in self.repeat_days
+
         return False
 
     @property
     def recurrence_description(self):
         if self.repeat_type == self.REPEAT_DAILY:
             return "Setiap hari"
+
         if self.repeat_type == self.REPEAT_WEEKLY:
             days = ", ".join(
                 self.WEEKDAY_NAMES[day] for day in self.repeat_days
             )
             return f"Setiap {days}"
+
         return ""
 
 
@@ -94,6 +104,44 @@ class ScheduleCompletion(models.Model):
             models.UniqueConstraint(
                 fields=["schedule", "date"],
                 name="unique_schedule_completion_per_date",
+            )
+        ]
+
+
+class PushSubscription(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="push_subscriptions",
+    )
+    endpoint = models.URLField(max_length=2048, unique=True)
+    p256dh = models.CharField(max_length=255)
+    auth = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Push subscription for {self.user.username}"
+
+
+class ReminderDelivery(models.Model):
+    schedule = models.ForeignKey(
+        Schedule,
+        on_delete=models.CASCADE,
+        related_name="reminder_deliveries",
+    )
+    subscription = models.ForeignKey(
+        PushSubscription,
+        on_delete=models.CASCADE,
+        related_name="reminder_deliveries",
+    )
+    occurrence_date = models.DateField()
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["schedule", "subscription", "occurrence_date"],
+                name="unique_schedule_push_reminder_per_device",
             )
         ]
 
