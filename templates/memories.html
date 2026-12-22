@@ -9,16 +9,16 @@
       <span class="brand-mark">f.</span>
       <span>
         <strong>faloma</strong>
-        <small>ruang untuk hal berharga</small>
+        <small>bebelent & bebemine archive</small>
       </span>
     </a>
 
-    <p class="nav-caption">RUANG KAMU</p>
+    <p class="nav-caption">MENU</p>
 
     <nav class="main-nav" aria-label="Navigasi utama">
       <a class="nav-link" href="{% url 'dashboard' %}">
         <span class="nav-symbol">◷</span>
-        Hari ini
+        Jadwal
       </a>
 
       <a class="nav-link active" href="{% url 'memories' %}">
@@ -39,7 +39,7 @@
 
       <div class="user-info">
         <strong>{{ request.user.username }}</strong>
-        <small>Ruang pribadimu</small>
+        <small>Profil Akun</small>
       </div>
 
       <form method="post" action="{% url 'logout' %}">
@@ -60,12 +60,12 @@
     <header class="memories-header">
       <div>
         <a class="back-link" href="{% url 'dashboard' %}">
-          ← Kembali ke hari ini
+          ← Kembali ke Jadwal
         </a>
-        <p class="eyebrow">KOLEKSI MOMENMU</p>
+        <p class="eyebrow">KOLEKSI MOMEN KITA</p>
         <h1>Album <span>kenangan.</span></h1>
         <p class="header-description">
-          Simpan cerita kecil yang ingin kamu ingat lebih lama.
+          Simpan cerita kecil kita berdua sayang.
         </p>
       </div>
 
@@ -90,8 +90,8 @@
 
     <section class="memory-toolbar">
       <div>
-        <span class="section-kicker">GALERI PRIBADI</span>
-        <h2>Momen yang kamu simpan</h2>
+        <span class="section-kicker">GALERI BEBELENT & BEBEMINE</span>
+        <h2>Momen yang kita simpan</h2>
       </div>
 
       <form method="get" class="search-form">
@@ -123,19 +123,43 @@
           <div class="memory-image-wrap">
             {% if memory.file %}
               {% if ".mp4" in memory.file.url or ".webm" in memory.file.url %}
-                <video
-                  class="memory-image"
-                  src="{{ memory.file.url }}"
-                  controls
-                  preload="metadata"
-                ></video>
-              {% else %}
-                <img
-                  class="memory-image"
-                  src="{{ memory.file.url }}"
-                  alt="{{ memory.title }}"
-                  loading="lazy"
+                <button
+                  class="memory-media-button"
+                  type="button"
+                  data-memory-open
+                  data-media-type="video"
+                  data-media-url="{{ memory.file.url }}"
+                  data-media-title="{{ memory.title }}"
+                  aria-label="Buka video: {{ memory.title }}"
                 >
+                  <video
+                    class="memory-image"
+                    src="{{ memory.file.url }}"
+                    preload="metadata"
+                    muted
+                    playsinline
+                    tabindex="-1"
+                    aria-hidden="true"
+                  ></video>
+                  <span class="memory-video-play" aria-hidden="true">▶</span>
+                </button>
+              {% else %}
+                <button
+                  class="memory-media-button"
+                  type="button"
+                  data-memory-open
+                  data-media-type="image"
+                  data-media-url="{{ memory.file.url }}"
+                  data-media-title="{{ memory.title }}"
+                  aria-label="Buka gambar: {{ memory.title }}"
+                >
+                  <img
+                    class="memory-image"
+                    src="{{ memory.file.url }}"
+                    alt=""
+                    loading="lazy"
+                  >
+                </button>
               {% endif %}
             {% else %}
               <div class="memory-placeholder">✿</div>
@@ -192,6 +216,37 @@
       {% endfor %}
     </div>
   </main>
+</div>
+
+<div
+  class="media-viewer-backdrop"
+  id="memoryMediaViewer"
+  aria-hidden="true"
+>
+  <section
+    class="media-viewer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="mediaViewerTitle"
+  >
+    <button
+      class="media-viewer-close"
+      type="button"
+      data-close-media-viewer
+      aria-label="Tutup media"
+    >
+      ×
+    </button>
+    <h2 class="media-viewer-title" id="mediaViewerTitle"></h2>
+    <img class="media-viewer-content" id="mediaViewerImage" alt="" hidden>
+    <video
+      class="media-viewer-content"
+      id="mediaViewerVideo"
+      controls
+      playsinline
+      hidden
+    ></video>
+  </section>
 </div>
 
 <div

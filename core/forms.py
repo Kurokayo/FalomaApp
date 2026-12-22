@@ -16,6 +16,24 @@ class RegisterForm(UserCreationForm):
 
 
 class ScheduleForm(forms.ModelForm):
+    WEEKDAY_CHOICES = [
+        (0, "Senin"),
+        (1, "Selasa"),
+        (2, "Rabu"),
+        (3, "Kamis"),
+        (4, "Jumat"),
+        (5, "Sabtu"),
+        (6, "Minggu"),
+    ]
+
+    repeat_days = forms.TypedMultipleChoiceField(
+        choices=WEEKDAY_CHOICES,
+        required=False,
+        label="Ulangi pada",
+        coerce=int,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
     class Meta:
         model = Schedule
         fields = [
@@ -23,6 +41,8 @@ class ScheduleForm(forms.ModelForm):
             "detail",
             "date",
             "time",
+            "repeat_type",
+            "repeat_days",
         ]
 
         widgets = {
@@ -38,7 +58,27 @@ class ScheduleForm(forms.ModelForm):
             "time": forms.TimeInput(
                 attrs={"type": "time"}
             ),
+            "repeat_type": forms.Select(),
         }
+
+        labels = {
+            "repeat_type": "Pengulangan",
+        }
+
+    def save(self, commit=True):
+        schedule = super().save(commit=False)
+        repeat_type = self.cleaned_data["repeat_type"]
+        schedule.repeat_days = (
+            self.cleaned_data["repeat_days"]
+            if repeat_type == Schedule.REPEAT_WEEKLY
+            else []
+        )
+
+        if commit:
+            schedule.save()
+            self.save_m2m()
+
+        return schedule
 
 
 class MemoryForm(forms.ModelForm):

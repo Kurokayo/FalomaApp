@@ -1,4 +1,24 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const repeatType = document.getElementById("id_repeat_type");
+  const repeatDays = document.getElementById("id_repeat_days");
+  const repeatDaysLabel = document.querySelector(
+    'label[for="id_repeat_days"]'
+  );
+
+  if (repeatType && repeatDays) {
+    const updateRepeatDaysVisibility = () => {
+      const shouldHide = repeatType.value !== "weekly";
+      repeatDays.hidden = shouldHide;
+
+      if (repeatDaysLabel?.parentElement) {
+        repeatDaysLabel.parentElement.hidden = shouldHide;
+      }
+    };
+
+    repeatType.addEventListener("change", updateRepeatDaysVisibility);
+    updateRepeatDaysVisibility();
+  }
+
   document.querySelectorAll("[data-open-modal]").forEach((button) => {
     button.addEventListener("click", () => {
       const modal = document.getElementById(
@@ -25,6 +45,79 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  const mediaViewer = document.getElementById("memoryMediaViewer");
+  const mediaViewerImage = document.getElementById("mediaViewerImage");
+  const mediaViewerVideo = document.getElementById("mediaViewerVideo");
+  const mediaViewerTitle = document.getElementById("mediaViewerTitle");
+  let lastOpenedMediaButton = null;
+
+  const closeMediaViewer = () => {
+    if (!mediaViewer) {
+      return;
+    }
+
+    mediaViewer.classList.remove("is-open");
+    mediaViewer.setAttribute("aria-hidden", "true");
+
+    if (mediaViewerVideo) {
+      mediaViewerVideo.pause();
+      mediaViewerVideo.removeAttribute("src");
+      mediaViewerVideo.load();
+      mediaViewerVideo.hidden = true;
+    }
+
+    if (mediaViewerImage) {
+      mediaViewerImage.removeAttribute("src");
+      mediaViewerImage.hidden = true;
+    }
+
+    lastOpenedMediaButton?.focus();
+  };
+
+  document.querySelectorAll("[data-memory-open]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (
+        !mediaViewer ||
+        !mediaViewerImage ||
+        !mediaViewerVideo ||
+        !mediaViewerTitle
+      ) {
+        return;
+      }
+
+      lastOpenedMediaButton = button;
+      mediaViewerTitle.textContent = button.dataset.mediaTitle || "";
+
+      if (button.dataset.mediaType === "video") {
+        mediaViewerVideo.src = button.dataset.mediaUrl;
+        mediaViewerVideo.hidden = false;
+        mediaViewerImage.hidden = true;
+        mediaViewerVideo.load();
+      } else {
+        mediaViewerImage.src = button.dataset.mediaUrl;
+        mediaViewerImage.alt = button.dataset.mediaTitle || "";
+        mediaViewerImage.hidden = false;
+        mediaViewerVideo.hidden = true;
+      }
+
+      mediaViewer.classList.add("is-open");
+      mediaViewer.setAttribute("aria-hidden", "false");
+      mediaViewer.querySelector("[data-close-media-viewer]")?.focus();
+    });
+  });
+
+  document
+    .querySelectorAll("[data-close-media-viewer]")
+    .forEach((button) => {
+      button.addEventListener("click", closeMediaViewer);
+    });
+
+  mediaViewer?.addEventListener("click", (event) => {
+    if (event.target === mediaViewer) {
+      closeMediaViewer();
+    }
+  });
+
   document.querySelectorAll(".modal-backdrop").forEach((modal) => {
     modal.addEventListener("click", (event) => {
       if (event.target === modal) {
@@ -35,6 +128,14 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      mediaViewer?.classList.contains("is-open")
+    ) {
+      closeMediaViewer();
+      return;
+    }
+
     if (event.key !== "Escape") {
       return;
     }

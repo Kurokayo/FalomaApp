@@ -9,16 +9,16 @@
       <span class="brand-mark">f.</span>
       <span>
         <strong>faloma</strong>
-        <small>ruang untuk hal berharga</small>
+        <small>bebelent & bebemine archive</small>
       </span>
     </a>
 
-    <p class="nav-caption">RUANG KAMU</p>
+    <p class="nav-caption">MENU</p>
 
     <nav class="main-nav" aria-label="Navigasi utama">
       <a class="nav-link active" href="{% url 'dashboard' %}">
         <span class="nav-symbol">◷</span>
-        Hari ini
+        Jadwal
       </a>
 
       <a class="nav-link" href="{% url 'memories' %}">
@@ -39,7 +39,7 @@
 
       <div class="user-info">
         <strong>{{ request.user.username }}</strong>
-        <small>Ruang pribadimu</small>
+        <small>Profil Akun</small>
       </div>
 
       <form method="post" action="{% url 'logout' %}">
@@ -156,6 +156,10 @@
                 {% if schedule.detail %}
                   <span>{{ schedule.detail }}</span>
                 {% endif %}
+
+                {% if schedule.recurrence_description %}
+                  <span>{{ schedule.recurrence_description }}</span>
+                {% endif %}
               </div>
 
               <form
@@ -163,6 +167,11 @@
                 action="{% url 'toggle_schedule' schedule.id %}"
               >
                 {% csrf_token %}
+                <input
+                  type="hidden"
+                  name="date"
+                  value="{{ selected_date|date:'Y-m-d' }}"
+                >
 
                 <button
                   class="complete-button"
@@ -207,6 +216,73 @@
           <span>＋</span> Tambah kegiatan
         </button>
       </section>
+
+      <section
+  class="panel upcoming-panel"
+  aria-labelledby="upcoming-title"
+>
+  <div class="small-panel-heading upcoming-heading">
+    <div>
+      <span class="section-kicker">RENCANA BERIKUTNYA</span>
+      <h2 id="upcoming-title">Jadwal mendatang</h2>
+      <p>7 hari mulai besok</p>
+    </div>
+  </div>
+
+  {% for day in upcoming_days %}
+    <div class="upcoming-day">
+      <h3>{{ day.date|date:"l, d F" }}</h3>
+
+      <div class="schedule-list">
+        {% for occurrence in day.schedules %}
+          {% with schedule=occurrence.schedule %}
+            <article class="schedule-item">
+              <time class="schedule-time">
+                {{ schedule.time|time:"H:i" }}
+              </time>
+
+              <span class="schedule-line" aria-hidden="true"></span>
+
+              <div class="schedule-details">
+                <strong>{{ schedule.title }}</strong>
+
+                {% if schedule.detail %}
+                  <span>{{ schedule.detail }}</span>
+                {% endif %}
+
+                {% if schedule.recurrence_description %}
+                  <span>{{ schedule.recurrence_description }}</span>
+                {% endif %}
+              </div>
+
+              <form
+                method="post"
+                action="{% url 'delete_schedule' schedule.id %}"
+                onsubmit="return confirm('Hapus kegiatan ini?')"
+              >
+                {% csrf_token %}
+                <button
+                  class="remove-button"
+                  type="submit"
+                  aria-label="Hapus kegiatan"
+                  title="Hapus"
+                >
+                  ×
+                </button>
+              </form>
+            </article>
+          {% endwith %}
+        {% endfor %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="empty-schedule">
+      <span>☁</span>
+      <strong>Belum ada jadwal mendatang</strong>
+      <p>Jadwal untuk 7 hari ke depan akan muncul di sini.</p>
+    </div>
+  {% endfor %}
+</section>
 
       <aside class="side-column">
         <section class="focus-card">
