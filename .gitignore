@@ -8,3 +8,6 @@ venv/
 .venv/
 
 media/
+
+*.pem
+run_reminders.bat
